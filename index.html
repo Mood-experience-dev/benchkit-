@@ -155,7 +155,7 @@ footer a{color:#5eead4;margin:0 8px}
     <section class="card tool" id="t-b64">
       <h2>Base64 encode / decode</h2><p class="d">Convert text to Base64 and back (UTF-8 safe).</p>
       <textarea id="b-in" placeholder="Enter text or Base64"></textarea>
-      <div class="btns"><button class="b" id="b-enc">Encode</button><button class="b" id="b-dec">Decode</button><button class="b g" data-copy="b-in">Copy</button></div>
+      <div class="btns"><button class="b" id="b-enc">Encode</button><button class="b" id="b-dec">Decode</button><button class="b g" data-copy="b-out">Copy result</button></div>
       <div class="out" id="b-out">Result appears here.</div>
     </section>
 
@@ -171,7 +171,7 @@ footer a{color:#5eead4;margin:0 8px}
 
     <section class="card">
       <h2>About BenchKit</h2>
-      <p class="d" style="margin:0">BenchKit is a free set of small tools for writing, math and everyday tasks. All tools work offline in your browser. Add your own text here to explain the site; useful, original content helps with AdSense approval.</p>
+      <p class="d" style="margin:0">BenchKit is a free set of small tools for writing, math and everyday tasks. The tools run directly in your browser: count words, change text case, generate passwords, work out percentages and ages, convert units, format JSON and encode Base64. No account is needed, and the text you type into the tools is not sent to us.</p>
     </section>
   </main>
 
@@ -226,9 +226,10 @@ e.value=m=="up"?v.toUpperCase():m=="low"?v.toLowerCase():m=="title"?v.toLowerCas
 // password
 function gen(){const sets=[["p-u","ABCDEFGHIJKLMNOPQRSTUVWXYZ"],["p-l","abcdefghijklmnopqrstuvwxyz"],["p-n","0123456789"],["p-s","!@#$%^&*()-_=+[]{};:,.?"]].filter(s=>$(s[0]).checked).map(s=>s[1]);
 if(!sets.length){$("p-out").textContent="Select at least one character type.";return}
-const all=sets.join(""),n=+$("p-len").value,r=new Uint32Array(n+sets.length);crypto.getRandomValues(r);
-let a=sets.map((s,i)=>s[r[i]%s.length]);for(let i=0;i<n-sets.length;i++)a.push(all[r[sets.length+i]%all.length]);
-for(let i=a.length-1;i>0;i--){const j=r[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}
+const all=sets.join(""),n=+$("p-len").value;
+const rnd=max=>{const u=new Uint32Array(1),lim=4294967296-(4294967296%max);do{crypto.getRandomValues(u)}while(u[0]>=lim);return u[0]%max};
+let a=sets.map(s=>s[rnd(s.length)]);while(a.length<n)a.push(all[rnd(all.length)]);
+for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}
 $("p-out").textContent=a.join("")}
 $("p-go").onclick=gen;$("p-len").oninput=()=>{$("p-lv").textContent=$("p-len").value;gen()};
 ["p-u","p-l","p-n","p-s"].forEach(i=>$(i).onchange=gen);gen();
@@ -251,10 +252,12 @@ else r=v*U[c][a]/U[c][b];$("u-out").textContent=`${v} ${a} = ${f(r)} ${b}`}
 $("u-cat").onchange=fill;["u-v","u-f","u-t"].forEach(i=>$(i).oninput=uc);fill();
 
 // age
-$("g-d").oninput=()=>{const v=$("g-d").value;if(!v)return;const b=new Date(v),n=new Date();if(b>n){$("g-out").textContent="Date is in the future.";return}
-let y=n.getFullYear()-b.getFullYear(),m=n.getMonth()-b.getMonth(),d=n.getDate()-b.getDate();
-if(d<0){m--;d+=new Date(n.getFullYear(),n.getMonth(),0).getDate()}if(m<0){y--;m+=12}
-$("g-out").textContent=`${y} years, ${m} months, ${d} days`};
+function age(b,n){let m=(n.getFullYear()-b.getFullYear())*12+n.getMonth()-b.getMonth();
+const at=k=>{const last=new Date(b.getFullYear(),b.getMonth()+k+1,0).getDate();return new Date(b.getFullYear(),b.getMonth()+k,Math.min(b.getDate(),last))};
+if(at(m)>n)m--;const d=Math.round((n-at(m))/864e5);return [Math.floor(m/12),m%12,d]}
+$("g-d").oninput=()=>{const v=$("g-d").value;if(!v)return;const [Y,M,D]=v.split("-").map(Number),b=new Date(Y,M-1,D),now=new Date(),n=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+if(b>n){$("g-out").textContent="Date is in the future.";return}
+const [y,m,d]=age(b,n);$("g-out").textContent=`${y} years, ${m} months, ${d} days`};
 
 // json
 function js(ind){const o=$("j-out");try{const p=JSON.parse($("j-in").value);$("j-in").value=JSON.stringify(p,null,ind);o.className="out";o.textContent="Valid JSON."}catch(e){o.className="out err";o.textContent="Invalid JSON: "+e.message}}
